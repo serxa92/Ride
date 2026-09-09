@@ -121,6 +121,20 @@ JetBrains Mono     →  stats · specs · 0–9000 RPM
 
 ---
 
+## ❒ CONFIGURACIÓN BACKEND DE TIENDA
+
+Copia `backend/.env.example` a `backend/.env` y configura
+`MERCHAN_RIDE_BASE_URL` con la URL base del servicio Merchan Ride. Esta
+variable solo es obligatoria para las rutas `/api/store/*`; el resto del
+backend puede arrancar y funcionar sin ella. El timeout se puede ajustar con
+`MERCHAN_RIDE_TIMEOUT_SECONDS` (10 segundos por defecto, máximo 60).
+
+> Si el deployment de Merchan Ride tiene activada la protección de Vercel, sus
+> endpoints públicos responderán `401` hasta desactivar esa protección o
+> permitir acceso entre servicios.
+
+---
+
 <div align="center">
 
 ## ❒ LICENCIA

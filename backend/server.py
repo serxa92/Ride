@@ -1,14 +1,18 @@
-from fastapi import FastAPI, APIRouter, HTTPException
-from dotenv import load_dotenv
-from starlette.middleware.cors import CORSMiddleware
-from motor.motor_asyncio import AsyncIOMotorClient
-import os
-import logging
-from pathlib import Path
-from pydantic import BaseModel, Field, ConfigDict, EmailStr
-from typing import List, Optional
-import uuid
 from datetime import datetime, timezone
+import logging
+import os
+from pathlib import Path
+from typing import Annotated, List, Optional
+from urllib.parse import quote, urlsplit
+import uuid
+
+from dotenv import load_dotenv
+from fastapi import APIRouter, FastAPI, Header, HTTPException, Path as ApiPath, Request
+from fastapi.responses import JSONResponse, Response
+import httpx
+from motor.motor_asyncio import AsyncIOMotorClient
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from starlette.middleware.cors import CORSMiddleware
 
 
 ROOT_DIR = Path(__file__).parent
@@ -59,6 +63,121 @@ class JoinRequest(BaseModel):
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
+class StoreOrderItem(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    variantId: str = Field(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9][A-Za-z0-9._~-]*$")
+    quantity: int = Field(ge=1, le=100)
+
+
+class StoreOrderCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    firstName: str = Field(min_length=1, max_length=80)
+    lastName: str = Field(min_length=1, max_length=120)
+    phone: str = Field(min_length=5, max_length=32)
+    instagram: str = Field(min_length=1, max_length=80)
+    note: Optional[str] = Field(default=None, max_length=600)
+    items: List[StoreOrderItem] = Field(min_length=1, max_length=100)
+
+
+StoreProductId = Annotated[
+    str,
+    ApiPath(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9][A-Za-z0-9._~-]*$"),
+]
+IdempotencyKey = Annotated[
+    str,
+    Header(
+        alias="Idempotency-Key",
+        min_length=8,
+        max_length=128,
+        pattern=r"^[\x21-\x7E]+$",
+    ),
+]
+
+
+def _store_base_url() -> str:
+    base_url = os.environ.get("MERCHAN_RIDE_BASE_URL", "").strip().rstrip("/")
+    parsed = urlsplit(base_url)
+    if not base_url or parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        raise HTTPException(status_code=503, detail="La tienda no está disponible.")
+    return base_url
+
+
+def _store_timeout() -> float:
+    try:
+        timeout = float(os.environ.get("MERCHAN_RIDE_TIMEOUT_SECONDS", "10"))
+    except ValueError:
+        return 10.0
+    return timeout if 0 < timeout <= 60 else 10.0
+
+
+def _conflict_detail(response: httpx.Response) -> str:
+    try:
+        body = response.json()
+    except ValueError:
+        body = None
+
+    candidates = []
+    if isinstance(body, dict):
+        candidates = [body.get("code"), body.get("detail"), body.get("message"), body.get("error")]
+    text = " ".join(value for value in candidates if isinstance(value, str)).lower()
+    if any(word in text for word in ("stock", "inventory", "agotad", "disponib")):
+        return "Stock insuficiente para uno o más artículos."
+    if any(word in text for word in ("duplicate", "idempoten", "duplicad")):
+        return "Ya existe un pedido para esta clave de idempotencia."
+    return "La solicitud entra en conflicto con el estado actual."
+
+
+def _store_response(
+    response: httpx.Response,
+    *,
+    product_request: bool = False,
+    order_request: bool = False,
+) -> Response:
+    if 200 <= response.status_code < 300:
+        if not response.content:
+            return Response(status_code=response.status_code)
+        try:
+            return JSONResponse(content=response.json(), status_code=response.status_code)
+        except ValueError as exc:
+            raise HTTPException(status_code=502, detail="Respuesta no válida de la tienda.") from exc
+    if product_request and response.status_code == 404:
+        raise HTTPException(status_code=404, detail="Producto no encontrado.")
+    if response.status_code == 409:
+        raise HTTPException(status_code=409, detail=_conflict_detail(response))
+    if order_request and response.status_code in {400, 422}:
+        detail = _conflict_detail(response)
+        if detail.startswith("Stock insuficiente"):
+            raise HTTPException(status_code=409, detail=detail)
+        raise HTTPException(status_code=422, detail="La tienda rechazó los datos del pedido.")
+    if response.status_code in {401, 403} or response.status_code >= 500:
+        raise HTTPException(status_code=503, detail="La tienda no está disponible.")
+    raise HTTPException(status_code=502, detail="La tienda no pudo procesar la solicitud.")
+
+
+async def _store_request(
+    method: str,
+    path: str,
+    *,
+    json: Optional[dict] = None,
+    headers: Optional[dict] = None,
+    product_request: bool = False,
+    order_request: bool = False,
+) -> Response:
+    url = f"{_store_base_url()}{path}"
+    try:
+        async with httpx.AsyncClient(timeout=_store_timeout()) as store_client:
+            response = await store_client.request(method, url, json=json, headers=headers)
+    except httpx.TimeoutException as exc:
+        raise HTTPException(status_code=504, detail="La tienda tardó demasiado en responder.") from exc
+    except httpx.RequestError as exc:
+        raise HTTPException(status_code=503, detail="La tienda no está disponible.") from exc
+    return _store_response(
+        response,
+        product_request=product_request,
+        order_request=order_request,
+    )
+
+
 # ---------- Routes ----------
 @api_router.get("/")
 async def root():
@@ -103,6 +222,39 @@ async def list_join_requests():
         if isinstance(r.get('created_at'), str):
             r['created_at'] = datetime.fromisoformat(r['created_at'])
     return rows
+
+
+@api_router.get("/store/products")
+async def list_store_products():
+    return await _store_request("GET", "/api/public/products")
+
+
+@api_router.get("/store/products/{product_id}")
+async def get_store_product(product_id: StoreProductId):
+    safe_product_id = quote(product_id, safe="")
+    return await _store_request(
+        "GET",
+        f"/api/public/products/{safe_product_id}",
+        product_request=True,
+    )
+
+
+@api_router.post("/store/orders")
+async def create_store_order(
+    payload: StoreOrderCreate,
+    request: Request,
+    idempotency_key: IdempotencyKey,
+):
+    content_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+    if content_type != "application/json" and not content_type.endswith("+json"):
+        raise HTTPException(status_code=422, detail="Content-Type debe ser application/json.")
+    return await _store_request(
+        "POST",
+        "/api/public/orders",
+        json=payload.model_dump(exclude_none=True),
+        headers={"Content-Type": "application/json", "Idempotency-Key": idempotency_key},
+        order_request=True,
+    )
 
 
 @api_router.get("/events")
