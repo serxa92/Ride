@@ -6,8 +6,8 @@ import sys
 import httpx
 import pytest
 
-os.environ.setdefault("MONGO_URL", "mongodb://localhost:27017")
-os.environ.setdefault("DB_NAME", "ride_test")
+os.environ.pop("MONGO_URL", None)
+os.environ.pop("DB_NAME", None)
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import server  # noqa: E402
@@ -66,6 +66,26 @@ def valid_order():
         "note": "Entregar por la tarde",
         "items": [{"variantId": "variant_01", "quantity": 2}],
     }
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "payload"),
+    [
+        ("get", "/api/status", None),
+        ("post", "/api/status", {"client_name": "test"}),
+        ("get", "/api/join", None),
+        (
+            "post",
+            "/api/join",
+            {"name": "Test", "email": "test@example.com", "car": "Test car"},
+        ),
+    ],
+)
+def test_mongo_endpoints_return_503_when_unconfigured(client, method, path, payload):
+    response = getattr(client, method)(path, json=payload) if payload is not None else getattr(client, method)(path)
+
+    assert response.status_code == 503
+    assert response.json() == {"detail": "La base de datos no está disponible."}
 
 
 def test_list_products_proxies_public_endpoint(client, mock_store):

@@ -24,9 +24,14 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-mongo_url = os.environ['MONGO_URL']
-client = AsyncIOMotorClient(mongo_url)
-db = client[os.environ['DB_NAME']]
+mongo_url = os.environ.get("MONGO_URL")
+db_name = os.environ.get("DB_NAME")
+if mongo_url and db_name:
+    client = AsyncIOMotorClient(mongo_url)
+    db = client[db_name]
+else:
+    client = None
+    db = None
 
 app = FastAPI(title="Ride N' Nice API")
 api_router = APIRouter(prefix="/api")
@@ -178,6 +183,12 @@ async def _store_request(
     )
 
 
+def _require_mongo():
+    if db is None:
+        raise HTTPException(status_code=503, detail="La base de datos no está disponible.")
+    return db
+
+
 # ---------- Routes ----------
 @api_router.get("/")
 async def root():
@@ -186,16 +197,18 @@ async def root():
 
 @api_router.post("/status", response_model=StatusCheck)
 async def create_status_check(payload: StatusCheckCreate):
+    database = _require_mongo()
     status_obj = StatusCheck(**payload.model_dump())
     doc = status_obj.model_dump()
     doc['timestamp'] = doc['timestamp'].isoformat()
-    await db.status_checks.insert_one(doc)
+    await database.status_checks.insert_one(doc)
     return status_obj
 
 
 @api_router.get("/status", response_model=List[StatusCheck])
 async def get_status_checks():
-    rows = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
+    database = _require_mongo()
+    rows = await database.status_checks.find({}, {"_id": 0}).to_list(1000)
     for r in rows:
         if isinstance(r.get('timestamp'), str):
             r['timestamp'] = datetime.fromisoformat(r['timestamp'])
@@ -204,11 +217,12 @@ async def get_status_checks():
 
 @api_router.post("/join", response_model=JoinRequest, status_code=201)
 async def create_join_request(payload: JoinRequestCreate):
+    database = _require_mongo()
     obj = JoinRequest(**payload.model_dump())
     doc = obj.model_dump()
     doc['created_at'] = doc['created_at'].isoformat()
     try:
-        await db.join_requests.insert_one(doc)
+        await database.join_requests.insert_one(doc)
     except Exception as e:
         logger.exception("join insert failed")
         raise HTTPException(status_code=500, detail="No se pudo guardar tu solicitud. Inténtalo de nuevo.") from e
@@ -217,7 +231,8 @@ async def create_join_request(payload: JoinRequestCreate):
 
 @api_router.get("/join", response_model=List[JoinRequest])
 async def list_join_requests():
-    rows = await db.join_requests.find({}, {"_id": 0}).sort("created_at", -1).to_list(500)
+    database = _require_mongo()
+    rows = await database.join_requests.find({}, {"_id": 0}).sort("created_at", -1).to_list(500)
     for r in rows:
         if isinstance(r.get('created_at'), str):
             r['created_at'] = datetime.fromisoformat(r['created_at'])
@@ -319,4 +334,5 @@ app.add_middleware(
 
 @app.on_event("shutdown")
 async def shutdown_db_client():
-    client.close()
+    if client is not None:
+        client.close()
