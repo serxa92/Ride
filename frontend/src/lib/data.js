@@ -72,10 +72,7 @@ export const GALLERY = [
   { id: "g-24", code: "F/24", image: IMG.local14 },
 ];
 
-// Merchandising
-export const MERCH_FORM_URL =
-  "https://docs.google.com/forms/d/e/1FAIpQLScLt7G-3DQ-7-OnGTeiq7hRPnMfpH_2hjzwQu-5tlHtwvg_Ug/viewform";
-
+// Merchandising — escaparate visual; el catálogo autoritativo vive en Merchan-Ride.
 export const MERCH = [
   {
     id: "m-patch",

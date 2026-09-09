@@ -3,5 +3,8 @@
   "framework": null,
   "installCommand": "yarn install --network-timeout 600000",
   "buildCommand": "yarn build",
-  "outputDirectory": "build"
+  "outputDirectory": "build",
+  "rewrites": [
+    { "source": "/((?!api/).*)", "destination": "/index.html" }
+  ]
 }

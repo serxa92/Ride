@@ -1,6 +1,6 @@
 import { motion } from "framer-motion";
 import { ArrowUpRight, ShoppingBag } from "lucide-react";
-import { MERCH, MERCH_FORM_URL } from "../../lib/data";
+import { MERCH } from "../../lib/data";
 
 export default function Merch() {
   return (
@@ -30,8 +30,7 @@ export default function Merch() {
             MERCH
           </motion.h2>
           <p className="text-ink-300 max-w-md text-sm md:text-base">
-            Lleva la familia contigo: llaveros, pegatinas, gorras,la soft-shell, y mucho más. Haz tu pedido rellenando el formulario — lo recibimos
-            directamente en el grupo.
+            Lleva la familia contigo: llaveros, pegatinas, gorras, la soft-shell y mucho más. Elige tus variantes y prepara tu pedido en nuestra tienda oficial.
           </p>
         </div>
       </div>
@@ -40,9 +39,7 @@ export default function Merch() {
         {MERCH.map((m, i) => (
           <motion.a
             key={m.id}
-            href={MERCH_FORM_URL}
-            target="_blank"
-            rel="noreferrer noopener"
+            href="/tienda"
             data-testid={`merch-card-${m.id}`}
             data-cursor="hover"
             initial={{ opacity: 0, y: 40 }}
@@ -83,21 +80,19 @@ export default function Merch() {
 
       <div className="max-w-[1600px] mx-auto px-6 md:px-10 mt-10 md:mt-14">
         <a
-          href={MERCH_FORM_URL}
-          target="_blank"
-          rel="noreferrer noopener"
+          href="/tienda"
           data-testid="merch-cta"
           data-cursor="hover"
           className="group w-full md:w-auto inline-flex items-center justify-center gap-3 md:gap-5 border border-white px-4 md:px-10 py-4 md:py-7 font-display uppercase text-xl sm:text-2xl md:text-4xl tracking-tight hover:bg-white hover:text-black transition-colors"
         >
           <ShoppingBag size={20} className="md:hidden" />
           <ShoppingBag size={22} className="hidden md:inline" />
-          PEDIR MERCH
+          VER TIENDA
           <ArrowUpRight size={20} className="md:hidden" />
           <ArrowUpRight size={22} className="hidden md:inline" />
         </a>
         <p className="font-mono text-[10px] tracking-[0.25em] uppercase text-ink-500 mt-4">
-          Formulario Google · respuesta gestionada por los admins
+          Catálogo oficial · variantes y disponibilidad en tiempo real
         </p>
       </div>
     </section>

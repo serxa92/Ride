@@ -22,10 +22,10 @@ export default function Footer() {
             Explora
           </h4>
           <ul className="flex flex-col gap-2 font-display text-xl uppercase tracking-tight">
-            <li><a href="#sobre-nosotros" className="hover:text-white">Sobre nosotros</a></li>
-            <li><a href="#galeria" className="hover:text-white">Galería</a></li>
-            <li><a href="#merch" className="hover:text-white">Merch</a></li>
-            <li><a href="#redes" className="hover:text-white">Redes</a></li>
+            <li><a href="/#sobre-nosotros" className="hover:text-white">Sobre nosotros</a></li>
+            <li><a href="/#galeria" className="hover:text-white">Galería</a></li>
+            <li><a href="/#merch" className="hover:text-white">Merch</a></li>
+            <li><a href="/#redes" className="hover:text-white">Redes</a></li>
           </ul>
         </div>
 

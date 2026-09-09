@@ -3,10 +3,10 @@ import { Menu, X, MessageCircle } from "lucide-react";
 import { LOGO_URL, WHATSAPP_URL } from "../../lib/data";
 
 const LINKS = [
-  { label: "SOBRE NOSOTROS", to: "#sobre-nosotros" },
-  { label: "GALERÍA", to: "#galeria" },
-  { label: "MERCH", to: "#merch" },
-  { label: "REDES", to: "#redes" },
+  { label: "SOBRE NOSOTROS", to: "/#sobre-nosotros" },
+  { label: "GALERÍA", to: "/#galeria" },
+  { label: "MERCH", to: "/#merch" },
+  { label: "REDES", to: "/#redes" },
 ];
 
 export default function Nav() {
@@ -30,7 +30,7 @@ export default function Nav() {
     >
       <div className="max-w-[1600px] mx-auto flex items-center justify-between px-4 sm:px-6 md:px-10 py-3 md:py-5 gap-3">
         <a
-          href="#top"
+          href="/#top"
           data-testid="nav-logo"
           data-cursor="hover"
           className="flex items-center gap-3 group shrink-0"
