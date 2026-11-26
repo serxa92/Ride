@@ -7,7 +7,6 @@ import Gallery from "../components/site/Gallery";
 import Merch from "../components/site/Merch";
 import Social from "../components/site/Social";
 import Footer from "../components/site/Footer";
-import Cursor from "../components/site/Cursor";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -20,7 +19,6 @@ export default function Landing() {
   return (
     <div className="relative bg-ink-950 text-ink-50 font-body min-h-screen overflow-x-hidden">
       <div className="grain-layer" aria-hidden />
-      <Cursor />
       <Nav />
       <main>
         <Hero />

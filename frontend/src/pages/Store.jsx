@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, RefreshCw, ShoppingBag } from "lucide-react";
-import Cursor from "../components/site/Cursor";
 import CartCheckout from "../components/store/CartCheckout";
 import ProductDetail, { formatMoney } from "../components/store/ProductDetail";
 import useStoreCart from "../hooks/useStoreCart";
@@ -145,7 +144,6 @@ export default function Store() {
   return (
     <div className="relative min-h-screen bg-ink-950 text-ink-50 font-body overflow-x-hidden">
       <div className="grain-layer" aria-hidden />
-      <Cursor />
 
       <header className="sticky top-0 z-50 border-b border-ink-700 bg-ink-950/90 backdrop-blur-xl">
         <div className="max-w-[1600px] mx-auto px-4 sm:px-6 md:px-10 py-3 md:py-4 flex items-center justify-between gap-4">
