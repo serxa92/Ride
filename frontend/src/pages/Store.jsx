@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, ArrowRight, RefreshCw, ShoppingBag } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, RefreshCw, ShoppingBag } from "lucide-react";
 import Cursor from "../components/site/Cursor";
 import CartCheckout from "../components/store/CartCheckout";
 import ProductDetail, { formatMoney } from "../components/store/ProductDetail";
@@ -8,40 +8,106 @@ import { fetchCatalog, friendlyStoreError } from "../lib/storeApi";
 import { LOGO_URL } from "../lib/data";
 
 function ProductCard({ product, index, onSelect }) {
+  const [imageIndex, setImageIndex] = useState(0);
   const availableVariants = product.variants.filter((variant) => variant.available);
   const prices = availableVariants.map((variant) => variant.price).filter(Number.isFinite);
   const price = prices.length ? Math.min(...prices) : null;
   const currency = availableVariants[0]?.currency || product.variants[0]?.currency || "EUR";
+  const images = product.images || [];
+  const hasGallery = images.length > 1;
+  const activeImage = images[imageIndex];
+
+  const showPreviousImage = () => {
+    setImageIndex((current) => (current - 1 + images.length) % images.length);
+  };
+
+  const showNextImage = () => {
+    setImageIndex((current) => (current + 1) % images.length);
+  };
 
   return (
-    <button
-      type="button"
-      onClick={() => onSelect(product)}
-      className="group relative text-left border border-ink-700 bg-ink-900 overflow-hidden disabled:cursor-not-allowed"
-      data-cursor="hover"
-      data-testid={`store-product-${product.id}`}
-    >
-      <div className="aspect-[4/5] overflow-hidden bg-white/5">
-        {product.images[0] ? (
-          <img src={product.images[0]} alt={product.name} loading="lazy" className="mono-img w-full h-full object-cover group-hover:scale-105 transition-transform duration-[1200ms]" />
-        ) : (
-          <div className="h-full grid place-items-center font-display text-5xl text-ink-700">R&apos;N&apos;N</div>
+    <article className="group relative text-left border border-ink-700 bg-ink-900 overflow-hidden">
+      <div className="relative aspect-[4/5] overflow-hidden bg-white/5">
+        <button
+          type="button"
+          onClick={() => onSelect(product)}
+          className="absolute inset-0 h-full w-full"
+          data-cursor="hover"
+          data-testid={`store-product-${product.id}`}
+          aria-label={`Ver detalle de ${product.name}`}
+        >
+          {activeImage ? (
+            <img
+              key={activeImage}
+              src={activeImage}
+              alt={`${product.name} — imagen ${imageIndex + 1} de ${images.length}`}
+              loading="lazy"
+              className="mono-img h-full w-full object-cover group-hover:scale-105 transition-transform duration-[1200ms]"
+            />
+          ) : (
+            <span className="h-full grid place-items-center font-display text-5xl text-ink-700">R&apos;N&apos;N</span>
+          )}
+        </button>
+
+        <span className="pointer-events-none absolute top-3 left-3 bg-white text-black px-2.5 py-1.5 font-mono text-[9px] tracking-[0.2em]">
+          {String(index + 1).padStart(2, "0")}
+        </span>
+
+        {hasGallery && (
+          <>
+            <span className="pointer-events-none absolute top-3 right-3 bg-black/80 border border-white/30 px-2 py-1.5 font-mono text-[9px] tracking-[0.16em]" aria-live="polite">
+              {imageIndex + 1} / {images.length}
+            </span>
+            <button
+              type="button"
+              onClick={showPreviousImage}
+              className="absolute left-2 top-1/2 -translate-y-1/2 h-10 w-10 grid place-items-center border border-white/30 bg-black/80 hover:bg-white hover:text-black transition-colors"
+              aria-label={`Imagen anterior de ${product.name}`}
+            >
+              <ChevronLeft size={19} />
+            </button>
+            <button
+              type="button"
+              onClick={showNextImage}
+              className="absolute right-2 top-1/2 -translate-y-1/2 h-10 w-10 grid place-items-center border border-white/30 bg-black/80 hover:bg-white hover:text-black transition-colors"
+              aria-label={`Imagen siguiente de ${product.name}`}
+            >
+              <ChevronRight size={19} />
+            </button>
+            <div className="absolute inset-x-0 bottom-3 flex justify-center gap-1.5" aria-label={`Imagen ${imageIndex + 1} de ${images.length}`}>
+              {images.map((image, dotIndex) => (
+                <button
+                  key={image}
+                  type="button"
+                  onClick={() => setImageIndex(dotIndex)}
+                  className={`h-2.5 transition-all ${dotIndex === imageIndex ? "w-6 bg-white" : "w-2.5 bg-white/50 hover:bg-white/80"}`}
+                  aria-label={`Ver imagen ${dotIndex + 1} de ${product.name}`}
+                  aria-current={dotIndex === imageIndex ? "true" : undefined}
+                />
+              ))}
+            </div>
+          </>
         )}
       </div>
-      <span className="absolute top-3 left-3 bg-white text-black px-2.5 py-1.5 font-mono text-[9px] tracking-[0.2em]">{String(index + 1).padStart(2, "0")}</span>
-      <div className="p-4 sm:p-5 border-t border-ink-700 min-h-32 flex flex-col justify-between">
-        <div>
-          <h2 className="font-display text-2xl sm:text-3xl uppercase leading-none tracking-tight">{product.name}</h2>
-          <p className={`mt-2 font-mono text-[9px] uppercase tracking-[0.2em] ${availableVariants.length ? "text-ink-300" : "text-ink-500"}`}>
+
+      <button
+        type="button"
+        onClick={() => onSelect(product)}
+        className="w-full p-4 sm:p-5 border-t border-ink-700 min-h-32 flex flex-col justify-between text-left"
+        data-cursor="hover"
+      >
+        <span>
+          <span className="block font-display text-2xl sm:text-3xl uppercase leading-none tracking-tight">{product.name}</span>
+          <span className={`block mt-2 font-mono text-[9px] uppercase tracking-[0.2em] ${availableVariants.length ? "text-ink-300" : "text-ink-500"}`}>
             {availableVariants.length ? `${availableVariants.length} variantes disponibles` : "Agotado"}
-          </p>
-        </div>
-        <div className="mt-5 flex items-end justify-between gap-3">
+          </span>
+        </span>
+        <span className="mt-5 flex items-end justify-between gap-3">
           <span className="font-display text-xl">{price === null ? "No disponible" : formatMoney(price, currency)}</span>
           <span className="w-9 h-9 border border-white/40 grid place-items-center group-hover:bg-white group-hover:text-black transition-colors"><ArrowRight size={15} /></span>
-        </div>
-      </div>
-    </button>
+        </span>
+      </button>
+    </article>
   );
 }
 
