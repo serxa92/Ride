@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { Check, Minus, Plus, ShoppingBag, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Check, ChevronLeft, ChevronRight, Minus, Plus, ShoppingBag, X } from "lucide-react";
 
 export function formatMoney(amount, currency = "EUR") {
   try {
@@ -20,11 +20,14 @@ export default function ProductDetail({ product, onClose, onAdd }) {
   const [selection, setSelection] = useState({});
   const [quantity, setQuantity] = useState(1);
   const [added, setAdded] = useState(false);
+  const [imageIndex, setImageIndex] = useState(0);
+  const touchStartX = useRef(null);
 
   useEffect(() => {
     setSelection({});
     setQuantity(1);
     setAdded(false);
+    setImageIndex(0);
   }, [product.id]);
 
   const optionGroups = useMemo(() => {
@@ -50,6 +53,27 @@ export default function ProductDetail({ product, onClose, onAdd }) {
     });
   });
 
+  const images = product.images || [];
+  const hasGallery = images.length > 1;
+  const activeImage = images[imageIndex];
+
+  const showPreviousImage = () => {
+    setImageIndex((current) => (current - 1 + images.length) % images.length);
+  };
+
+  const showNextImage = () => {
+    setImageIndex((current) => (current + 1) % images.length);
+  };
+
+  const handleTouchEnd = (event) => {
+    if (!hasGallery || touchStartX.current === null) return;
+    const distance = event.changedTouches[0].clientX - touchStartX.current;
+    touchStartX.current = null;
+    if (Math.abs(distance) < 50) return;
+    if (distance > 0) showPreviousImage();
+    else showNextImage();
+  };
+
   const maxQuantity = selectedVariant?.stock ?? 99;
   const canAdd = selectedVariant?.available && quantity > 0 && quantity <= maxQuantity;
   const prices = product.variants.map((variant) => variant.price);
@@ -66,12 +90,62 @@ export default function ProductDetail({ product, onClose, onAdd }) {
   return (
     <section className="border-y border-ink-700 bg-ink-900" aria-labelledby="selected-product-title">
       <div className="max-w-[1600px] mx-auto grid lg:grid-cols-2">
-        <div className="relative aspect-square lg:min-h-[620px] lg:aspect-auto bg-white/5 overflow-hidden">
-          {product.images[0] ? (
-            <img src={product.images[0]} alt={product.name} className="h-full w-full object-cover" />
+        <div
+          className="relative aspect-square lg:min-h-[620px] lg:aspect-auto bg-black overflow-hidden"
+          onTouchStart={(event) => { touchStartX.current = event.touches[0].clientX; }}
+          onTouchEnd={handleTouchEnd}
+        >
+          {activeImage ? (
+            <img
+              key={activeImage}
+              src={activeImage}
+              alt={`${product.name} — imagen ${imageIndex + 1} de ${images.length}`}
+              className="h-full w-full object-contain"
+            />
           ) : (
             <div className="h-full grid place-items-center font-display text-6xl text-ink-700">R'N'N</div>
           )}
+
+          {hasGallery && (
+            <>
+              <span className="absolute top-4 left-4 bg-black/80 border border-white/30 px-3 py-2 font-mono text-[10px] tracking-[0.2em]" aria-live="polite">
+                {String(imageIndex + 1).padStart(2, "0")} / {String(images.length).padStart(2, "0")}
+              </span>
+              <button
+                type="button"
+                onClick={showPreviousImage}
+                data-cursor="hover"
+                className="absolute left-3 top-1/2 -translate-y-1/2 w-11 h-11 bg-black/80 border border-white/30 grid place-items-center hover:bg-white hover:text-black transition-colors"
+                aria-label="Ver imagen anterior"
+              >
+                <ChevronLeft size={22} />
+              </button>
+              <button
+                type="button"
+                onClick={showNextImage}
+                data-cursor="hover"
+                className="absolute right-3 top-1/2 -translate-y-1/2 w-11 h-11 bg-black/80 border border-white/30 grid place-items-center hover:bg-white hover:text-black transition-colors"
+                aria-label="Ver imagen siguiente"
+              >
+                <ChevronRight size={22} />
+              </button>
+              <div className="absolute inset-x-0 bottom-0 flex justify-center gap-2 overflow-x-auto bg-gradient-to-t from-black via-black/80 to-transparent px-4 pt-10 pb-4 no-scrollbar">
+                {images.map((image, index) => (
+                  <button
+                    key={image}
+                    type="button"
+                    onClick={() => setImageIndex(index)}
+                    className={`h-14 w-14 sm:h-16 sm:w-16 shrink-0 overflow-hidden border bg-black transition-colors ${index === imageIndex ? "border-white" : "border-white/30 hover:border-white/70"}`}
+                    aria-label={`Ver imagen ${index + 1} de ${images.length}`}
+                    aria-current={index === imageIndex ? "true" : undefined}
+                  >
+                    <img src={image} alt="" className="h-full w-full object-cover" />
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+
           <button
             type="button"
             onClick={onClose}
